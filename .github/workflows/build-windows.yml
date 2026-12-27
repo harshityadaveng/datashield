@@ -35,6 +35,9 @@ jobs:
       - name: Run Phase 1 SQLite & File Guard tests (Node ABI)
         run: npm run test:phase1
 
+      - name: Run Phase 4 Network Guard & Process Monitor tests
+        run: npm run test:phase4
+
       - name: Rebuild native modules for Electron ABI
         run: npx electron-builder install-app-deps
 

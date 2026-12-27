@@ -4,6 +4,7 @@ import { registerProtectionHandlers } from "./protectionHandlers";
 import { registerScannerHandlers } from "./scannerHandlers";
 import { registerSettingsHandlers, type SettingsHandlerDeps } from "./settingsHandlers";
 import { registerUpdateHandlers } from "./updateHandlers";
+import type { NetworkRepository } from "../database/repositories/networkRepo";
 import type { NetworkMonitor } from "../security/networkMonitor";
 import type { ProcessMonitor } from "../security/processMonitor";
 import type { SecretScanner } from "../security/secretScanner";
@@ -16,6 +17,7 @@ import type { WindowsNetworkService } from "../windows/networkService";
 export interface AllHandlerDeps extends FileHandlerDeps, SettingsHandlerDeps {
   networkMonitor: NetworkMonitor;
   processMonitor: ProcessMonitor;
+  networkRepo: NetworkRepository;
   secretScanner: SecretScanner;
   protectionService: ProtectionService;
   updateService: UpdateService;
@@ -27,7 +29,13 @@ export interface AllHandlerDeps extends FileHandlerDeps, SettingsHandlerDeps {
 export function registerAllIpcHandlers(deps: AllHandlerDeps): void {
   registerFileHandlers(deps);
   registerSettingsHandlers(deps);
-  registerNetworkHandlers(deps);
+  registerNetworkHandlers({
+    networkMonitor: deps.networkMonitor,
+    processMonitor: deps.processMonitor,
+    networkRepo: deps.networkRepo,
+    windowsNetworkService: deps.windowsNetworkService,
+    auditService: deps.auditService,
+  });
   registerScannerHandlers(deps);
   registerProtectionHandlers(deps);
   registerUpdateHandlers({

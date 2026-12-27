@@ -14,6 +14,12 @@ export const DEFAULT_SETTINGS: ApplicationSettings = {
   watchedExtensions: [],
   retentionDays: 90,
   localOnlyMode: true,
+  networkMonitorEnabled: true,
+  networkPollMs: 4000,
+  processMonitorEnabled: true,
+  processPollMs: 6000,
+  alertOnNewAppConnection: true,
+  repeatedConnThreshold: 8,
 };
 
 export class SettingsRepository {

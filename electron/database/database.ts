@@ -1,7 +1,7 @@
 import Database from "better-sqlite3";
 import fs from "fs";
 import path from "path";
-import { MIGRATIONS } from "./migrations/001_initial_schema";
+import { ALL_MIGRATIONS } from "./migrations/002_phase4_network_rules";
 import type { DatabaseInfo } from "../types/shared";
 
 const MANAGED_TABLES = [
@@ -9,6 +9,8 @@ const MANAGED_TABLES = [
   "FileEvents",
   "NetworkEvents",
   "ProcessEvents",
+  "NetworkRules",
+  "DestinationIntel",
   "SecretFindings",
   "ThreatAlerts",
   "Investigations",
@@ -49,7 +51,7 @@ export class DataShieldDatabase {
       .all() as Array<{ version: number }>;
     const applied = new Set(appliedRows.map((r) => r.version));
 
-    for (const migration of MIGRATIONS) {
+    for (const migration of ALL_MIGRATIONS) {
       if (applied.has(migration.version)) {
         this.schemaVersion = Math.max(this.schemaVersion, migration.version);
         continue;
@@ -103,7 +105,8 @@ export class DataShieldDatabase {
       const r2 = this.db.prepare("DELETE FROM SecurityEvents WHERE timestamp < ?").run(cutoff);
       const r3 = this.db.prepare("DELETE FROM NetworkEvents WHERE last_seen < ?").run(cutoff);
       const r4 = this.db.prepare("DELETE FROM ProcessEvents WHERE last_seen < ?").run(cutoff);
-      return r1.changes + r2.changes + r3.changes + r4.changes;
+      const r5 = this.db.prepare("DELETE FROM DestinationIntel WHERE last_seen < ?").run(cutoff);
+      return r1.changes + r2.changes + r3.changes + r4.changes + r5.changes;
     });
     return tx();
   }
@@ -114,7 +117,8 @@ export class DataShieldDatabase {
       const r2 = this.db.prepare("DELETE FROM SecurityEvents").run();
       const r3 = this.db.prepare("DELETE FROM NetworkEvents").run();
       const r4 = this.db.prepare("DELETE FROM ProcessEvents").run();
-      return r1.changes + r2.changes + r3.changes + r4.changes;
+      const r5 = this.db.prepare("DELETE FROM DestinationIntel").run();
+      return r1.changes + r2.changes + r3.changes + r4.changes + r5.changes;
     });
     const cleared = tx();
     this.db.pragma("optimize");

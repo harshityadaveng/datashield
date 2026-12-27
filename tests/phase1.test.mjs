@@ -45,7 +45,7 @@ async function run() {
   let dsDb = new DataShieldDatabase(dbPath);
   const info = dsDb.getInfo();
   assert.equal(info.integrity, "ok", "SQLite integrity check must be ok");
-  assert.equal(info.schemaVersion, 1, "Schema version should be 1");
+  assert.equal(info.schemaVersion, 2, "Schema version should be 2");
   for (const table of EXPECTED_TABLES) {
     assert.ok(table in info.tableCounts, `Expected table ${table} in DB`);
   }

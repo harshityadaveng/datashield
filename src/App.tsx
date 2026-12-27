@@ -18,6 +18,7 @@ export function App() {
   const [activePage, setActivePage] = useState<NavPage>("dashboard");
   const [compactSidebar, setCompactSidebar] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [networkFilter, setNetworkFilter] = useState<string | undefined>(undefined);
   const ds = useDataShield();
 
   if (!ds.available) {
@@ -93,8 +94,22 @@ export function App() {
             />
           ) : null}
 
-          {activePage === "network-guard" ? <NetworkGuard /> : null}
-          {activePage === "app-monitor" ? <ApplicationMonitor /> : null}
+          {activePage === "network-guard" ? (
+            <NetworkGuard
+              globalSearch={searchQuery}
+              initialFilter={networkFilter}
+              onRefreshDashboard={() => void ds.refresh()}
+            />
+          ) : null}
+          {activePage === "app-monitor" ? (
+            <ApplicationMonitor
+              globalSearch={searchQuery}
+              onInvestigateProcess={(procName) => {
+                setNetworkFilter(procName);
+                setActivePage("network-guard");
+              }}
+            />
+          ) : null}
           {activePage === "secret-scanner" ? <SecretScanner /> : null}
           {activePage === "investigations" ? <Investigations /> : null}
           {activePage === "protection-center" ? <ProtectionCenter /> : null}

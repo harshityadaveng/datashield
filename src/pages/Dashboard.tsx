@@ -2,11 +2,11 @@ import React from "react";
 import {
   Activity,
   AlertTriangle,
+  Cpu,
   FileSearch,
   FolderLock,
   Network,
   ShieldAlert,
-  ShieldCheck,
 } from "lucide-react";
 import type { DashboardSummary, EvidenceLabel } from "../../electron/types/shared";
 import { getBridge } from "../services/ipcClient";
@@ -16,6 +16,7 @@ import { MetricCard } from "../components/dashboard/MetricCard";
 import { ModuleStatusList } from "../components/dashboard/ModuleStatusList";
 import { EventTimeline } from "../components/dashboard/EventTimeline";
 import { FileActivityChart } from "../components/charts/FileActivityChart";
+import { NetworkActivityChart } from "../components/charts/NetworkActivityChart";
 import { SeverityChart } from "../components/charts/SeverityChart";
 import { Badge } from "../components/common/Badge";
 
@@ -77,34 +78,34 @@ export const Dashboard: React.FC<DashboardProps> = ({
           tone="primary"
         />
         <MetricCard
+          label="Network Sockets"
+          value={summary.totals.activeConnections}
+          subtext={`${summary.totals.networkEvents} stored · ${summary.networkMonitor.trackedDestinations} destinations`}
+          icon={Network}
+          tone={summary.networkMonitor.status === "running" ? "success" : "default"}
+        />
+        <MetricCard
           label="Suspicious Activity"
           value={summary.totals.suspiciousEvents}
           subtext="Flagged for review (not confirmed leaks)"
           icon={AlertTriangle}
           tone={summary.totals.suspiciousEvents > 0 ? "warning" : "default"}
         />
-        <MetricCard
-          label="Network Events"
-          value="Pending"
-          subtext="Network Guard scheduled for Phase 4"
-          icon={Network}
-          tone="default"
-        />
       </div>
 
       {/* Secondary row */}
       <div className="grid gap-4 sm:grid-cols-3">
         <MetricCard
-          label="Pending Approvals"
-          value={summary.totals.pendingApprovals}
-          subtext="Protection Center (Phase 6)"
-          icon={ShieldCheck}
-          tone={summary.totals.pendingApprovals > 0 ? "warning" : "default"}
+          label="Running Processes"
+          value={summary.totals.runningProcesses}
+          subtext={`${summary.processMonitor.withConnectionsCount} with sockets · ${summary.processMonitor.unsignedCount} unsigned`}
+          icon={Cpu}
+          tone={summary.processMonitor.status === "running" ? "primary" : "default"}
         />
         <MetricCard
           label="Active Protection"
           value="Observe Only"
-          subtext="No silent firewall or file actions"
+          subtext={`${summary.totals.pendingApprovals} pending alerts (Phase 6 Firewall)`}
           icon={Activity}
           tone="primary"
         />
@@ -145,8 +146,10 @@ export const Dashboard: React.FC<DashboardProps> = ({
       {/* Charts */}
       <div className="grid gap-5 xl:grid-cols-2">
         <FileActivityChart data={summary.fileActivitySeries} />
-        <SeverityChart data={summary.severitySeries} />
+        <NetworkActivityChart data={summary.networkActivitySeries} />
       </div>
+
+      <SeverityChart data={summary.severitySeries} />
 
       {/* Timeline & Modules */}
       <div className="grid gap-5 xl:grid-cols-3">

@@ -48,6 +48,12 @@ export const Settings: React.FC<SettingsProps> = ({
       watchedExtensions: parsedExts,
       retentionDays: Number(form.retentionDays),
       localOnlyMode: true,
+      networkMonitorEnabled: form.networkMonitorEnabled,
+      networkPollMs: Number(form.networkPollMs),
+      processMonitorEnabled: form.processMonitorEnabled,
+      processPollMs: Number(form.processPollMs),
+      alertOnNewAppConnection: form.alertOnNewAppConnection,
+      repeatedConnThreshold: Number(form.repeatedConnThreshold),
     });
     setStatusMsg("Settings saved locally to SQLite.");
     onRefresh();
@@ -172,6 +178,88 @@ export const Settings: React.FC<SettingsProps> = ({
               placeholder=".env, .json, .docx, .pdf"
               className="ds-input h-8 w-full px-2.5 font-mono text-xs"
             />
+          </div>
+
+          <div className="border-t border-ds-border/70 pt-3">
+            <h3 className="mb-3 text-xs font-semibold uppercase tracking-wider text-ds-muted">
+              Network Guard &amp; Application Monitor
+            </h3>
+            <div className="space-y-3">
+              <label className="flex items-center justify-between gap-4 text-xs">
+                <div>
+                  <div className="font-medium text-white">Auto-start Network Guard</div>
+                  <div className="text-ds-muted">Monitor outbound TCP/UDP sockets on launch</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={form.networkMonitorEnabled}
+                  onChange={(e) => setForm({ ...form, networkMonitorEnabled: e.target.checked })}
+                  className="h-4 w-4 accent-ds-primary"
+                />
+              </label>
+
+              <label className="flex items-center justify-between gap-4 text-xs">
+                <div>
+                  <div className="font-medium text-white">Auto-start Application Monitor</div>
+                  <div className="text-ds-muted">Inspect running processes and cached signatures</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={form.processMonitorEnabled}
+                  onChange={(e) => setForm({ ...form, processMonitorEnabled: e.target.checked })}
+                  className="h-4 w-4 accent-ds-primary"
+                />
+              </label>
+
+              <label className="flex items-center justify-between gap-4 text-xs">
+                <div>
+                  <div className="font-medium text-white">Alert on new outbound app</div>
+                  <div className="text-ds-muted">Log first-seen external connection per process</div>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={form.alertOnNewAppConnection}
+                  onChange={(e) => setForm({ ...form, alertOnNewAppConnection: e.target.checked })}
+                  className="h-4 w-4 accent-ds-primary"
+                />
+              </label>
+
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="mb-1 block text-[11px] text-ds-muted">Net poll (ms)</label>
+                  <input
+                    type="number"
+                    min={2000}
+                    max={60000}
+                    value={form.networkPollMs}
+                    onChange={(e) => setForm({ ...form, networkPollMs: Number(e.target.value) })}
+                    className="ds-input h-8 w-full px-2.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] text-ds-muted">Proc poll (ms)</label>
+                  <input
+                    type="number"
+                    min={3000}
+                    max={60000}
+                    value={form.processPollMs}
+                    onChange={(e) => setForm({ ...form, processPollMs: Number(e.target.value) })}
+                    className="ds-input h-8 w-full px-2.5 text-xs"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-[11px] text-ds-muted">Burst threshold</label>
+                  <input
+                    type="number"
+                    min={3}
+                    max={200}
+                    value={form.repeatedConnThreshold}
+                    onChange={(e) => setForm({ ...form, repeatedConnThreshold: Number(e.target.value) })}
+                    className="ds-input h-8 w-full px-2.5 text-xs"
+                  />
+                </div>
+              </div>
+            </div>
           </div>
 
           <div>

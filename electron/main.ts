@@ -4,6 +4,8 @@ import { DataShieldDatabase } from "./database/database";
 import { DashboardRepository } from "./database/repositories/dashboardRepo";
 import { FileEventsRepository } from "./database/repositories/fileEventsRepo";
 import { FoldersRepository } from "./database/repositories/foldersRepo";
+import { NetworkRepository } from "./database/repositories/networkRepo";
+import { ProcessRepository } from "./database/repositories/processRepo";
 import { SecurityEventsRepository } from "./database/repositories/securityEventsRepo";
 import { SettingsRepository } from "./database/repositories/settingsRepo";
 import { registerAllIpcHandlers } from "./ipc/registerAll";
@@ -27,6 +29,8 @@ let tray: Tray | null = null;
 let isQuitting = false;
 let db: DataShieldDatabase | null = null;
 let fileMonitor: FileMonitor | null = null;
+let networkMonitor: NetworkMonitor | null = null;
+let processMonitor: ProcessMonitor | null = null;
 let settingsRepo: SettingsRepository | null = null;
 
 function resolveDataDir(): string {
@@ -241,8 +245,26 @@ function bootstrap(): void {
     }
   );
 
-  const networkMonitor = new NetworkMonitor();
-  const processMonitor = new ProcessMonitor();
+  const windowsNetworkService = new WindowsNetworkService();
+  const networkRepo = new NetworkRepository(db.db);
+  const processRepo = new ProcessRepository(db.db);
+  processMonitor = new ProcessMonitor(windowsNetworkService, processRepo, settingsRepo);
+  networkMonitor = new NetworkMonitor(
+    windowsNetworkService,
+    networkRepo,
+    securityEventsRepo,
+    settingsRepo,
+    processMonitor,
+    auditService,
+    notificationService,
+    {
+      onStateChanged: (state) => {
+        if (mainWindow && !mainWindow.isDestroyed() && !mainWindow.isMinimized()) {
+          mainWindow.webContents.send("network:updated", state);
+        }
+      },
+    }
+  );
   const secretScanner = new SecretScanner();
   const protectionService = new ProtectionService();
   const updateService = new UpdateService({
@@ -265,7 +287,6 @@ function bootstrap(): void {
   });
   const firewallService = new FirewallService();
   const defenderService = new DefenderService();
-  const windowsNetworkService = new WindowsNetworkService();
 
   registerAllIpcHandlers({
     appVersion: app.getVersion(),
@@ -280,6 +301,7 @@ function bootstrap(): void {
     auditService,
     networkMonitor,
     processMonitor,
+    networkRepo,
     secretScanner,
     protectionService,
     updateService,
@@ -292,6 +314,12 @@ function bootstrap(): void {
 
   if (currentSettings.fileMonitorEnabled) {
     fileMonitor.start();
+  }
+  if (currentSettings.processMonitorEnabled) {
+    processMonitor.start();
+  }
+  if (currentSettings.networkMonitorEnabled) {
+    networkMonitor.start();
   }
 
   setupTray();
@@ -316,6 +344,8 @@ if (!gotSingleInstanceLock) {
 app.on("before-quit", () => {
   isQuitting = true;
   fileMonitor?.stop();
+  networkMonitor?.stop();
+  processMonitor?.stop();
   db?.close();
   db = null;
 });

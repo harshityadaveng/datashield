@@ -1,5 +1,11 @@
 import { contextBridge, ipcRenderer } from "electron";
-import type { DataShieldApi, FileEventRecord, FileGuardState, UpdateState } from "./types/shared";
+import type {
+  DataShieldApi,
+  FileEventRecord,
+  FileGuardState,
+  NetworkMonitorState,
+  UpdateState,
+} from "./types/shared";
 
 /**
  * Explicit, least-privilege contextBridge API.
@@ -22,6 +28,22 @@ const api: DataShieldApi = {
   pauseFileGuard: () => ipcRenderer.invoke("file:pause"),
   stopFileGuard: () => ipcRenderer.invoke("file:stop"),
   listFileEvents: (filter) => ipcRenderer.invoke("file:listEvents", filter),
+  // Phase 4: Network Guard & Application Monitor
+  getNetworkMonitorState: () => ipcRenderer.invoke("network:getState"),
+  startNetworkMonitor: () => ipcRenderer.invoke("network:start"),
+  pauseNetworkMonitor: () => ipcRenderer.invoke("network:pause"),
+  stopNetworkMonitor: () => ipcRenderer.invoke("network:stop"),
+  refreshNetworkNow: () => ipcRenderer.invoke("network:refreshNow"),
+  listNetworkEvents: (filter) => ipcRenderer.invoke("network:listEvents", filter),
+  listDestinations: (limit) => ipcRenderer.invoke("network:listDestinations", limit),
+  investigateDestination: (input) => ipcRenderer.invoke("network:investigateDestination", input),
+  listNetworkRules: () => ipcRenderer.invoke("network:listRules"),
+  addNetworkRule: (input) => ipcRenderer.invoke("network:addRule", input),
+  removeNetworkRule: (id) => ipcRenderer.invoke("network:removeRule", id),
+  getProcessMonitorState: () => ipcRenderer.invoke("process:getState"),
+  listProcesses: (filter) => ipcRenderer.invoke("process:list", filter),
+  refreshProcessesNow: () => ipcRenderer.invoke("process:refreshNow"),
+  revealExecutableInFolder: (filePath) => ipcRenderer.invoke("process:revealExecutable", filePath),
   getSettings: () => ipcRenderer.invoke("settings:get"),
   updateSettings: (patch) => ipcRenderer.invoke("settings:update", patch),
   getDatabaseInfo: () => ipcRenderer.invoke("db:getInfo"),
@@ -54,6 +76,13 @@ const api: DataShieldApi = {
     };
     ipcRenderer.on("update:state", listener);
     return () => ipcRenderer.removeListener("update:state", listener);
+  },
+  onNetworkUpdated: (cb) => {
+    const listener = (_event: Electron.IpcRendererEvent, payload: NetworkMonitorState) => {
+      cb(payload);
+    };
+    ipcRenderer.on("network:updated", listener);
+    return () => ipcRenderer.removeListener("network:updated", listener);
   },
   getPhaseStatus: (module) => {
     if (module === "network") return ipcRenderer.invoke("network:getPhaseStatus");

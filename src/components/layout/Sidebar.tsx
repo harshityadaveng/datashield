@@ -32,8 +32,8 @@ const NAV_ITEMS: Array<{
 }> = [
   { id: "dashboard", label: "Security Overview", icon: Activity },
   { id: "file-guard", label: "File Guard", icon: FolderLock },
-  { id: "network-guard", label: "Network Guard", icon: Network, phase: 4 },
-  { id: "app-monitor", label: "Application Monitor", icon: Cpu, phase: 4 },
+  { id: "network-guard", label: "Network Guard", icon: Network },
+  { id: "app-monitor", label: "Application Monitor", icon: Cpu },
   { id: "secret-scanner", label: "Secret Scanner", icon: KeyRound, phase: 3 },
   { id: "investigations", label: "Leak Investigation", icon: Search, phase: 5 },
   { id: "protection-center", label: "Protection Center", icon: ShieldCheck, phase: 6 },

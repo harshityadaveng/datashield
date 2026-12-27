@@ -14,11 +14,11 @@ const PAGE_TITLES: Record<NavPage, { title: string; subtitle: string }> = {
   },
   "network-guard": {
     title: "Network Guard",
-    subtitle: "Outbound connection tracking (scheduled for Phase 4)",
+    subtitle: "Live outbound connections, destination investigation, and monitoring rules",
   },
   "app-monitor": {
     title: "Application Monitor",
-    subtitle: "Running processes and code-signing inspection (scheduled for Phase 4)",
+    subtitle: "Running processes, resource usage, signatures, and socket correlation",
   },
   "secret-scanner": {
     title: "Secret Scanner",

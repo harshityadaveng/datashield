@@ -66,6 +66,37 @@ export class DashboardRepository {
     return points;
   }
 
+  public getNetworkActivityLast24Hours(): TimeBucketPoint[] {
+    const now = new Date();
+    now.setMinutes(0, 0, 0);
+    const start = new Date(now.getTime() - 23 * 3_600_000);
+    const rows = this.db
+      .prepare(
+        `SELECT SUBSTR(last_seen, 1, 13) AS hour_key,
+                COUNT(*) AS cnt,
+                SUM(CASE WHEN severity IN ('medium','high','critical') THEN 1 ELSE 0 END) AS susp
+         FROM NetworkEvents
+         WHERE last_seen >= ?
+         GROUP BY hour_key`
+      )
+      .all(start.toISOString()) as Array<{ hour_key: string; cnt: number; susp: number }>;
+
+    const byKey = new Map(rows.map((r) => [r.hour_key, r]));
+    const points: TimeBucketPoint[] = [];
+    for (let i = 0; i < 24; i++) {
+      const d = new Date(start.getTime() + i * 3_600_000);
+      const isoHour = d.toISOString().slice(0, 13);
+      const found = byKey.get(isoHour);
+      points.push({
+        bucket: isoHour,
+        label: `${String(d.getHours()).padStart(2, "0")}:00`,
+        count: found?.cnt ?? 0,
+        suspicious: found?.susp ?? 0,
+      });
+    }
+    return points;
+  }
+
   public getSeverityDistribution(): SeverityCountPoint[] {
     const order: Severity[] = ["info", "low", "medium", "high", "critical"];
     const rows = this.db

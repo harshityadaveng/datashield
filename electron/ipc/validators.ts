@@ -73,7 +73,52 @@ export const updateSettingsSchema = z
     retentionDays: z.number().int().min(1).max(3650).optional(),
     // localOnlyMode is strictly enforced server-side as true
     localOnlyMode: z.literal(true).optional(),
+    networkMonitorEnabled: z.boolean().optional(),
+    networkPollMs: z.number().int().min(2000).max(60_000).optional(),
+    processMonitorEnabled: z.boolean().optional(),
+    processPollMs: z.number().int().min(3000).max(60_000).optional(),
+    alertOnNewAppConnection: z.boolean().optional(),
+    repeatedConnThreshold: z.number().int().min(3).max(200).optional(),
   })
   .strict();
+
+export const networkEventsFilterSchema = z
+  .object({
+    search: z.string().trim().max(200).optional(),
+    protocol: z.enum(["all", "TCP", "UDP"]).optional(),
+    ipScope: z
+      .enum(["all", "loopback", "private_lan", "link_local", "multicast", "public", "unknown"])
+      .optional(),
+    severity: z.enum(["all", "info", "low", "medium", "high", "critical"]).optional(),
+    liveOnly: z.boolean().optional(),
+    limit: z.number().int().min(1).max(500).optional(),
+  })
+  .optional();
+
+export const investigateDestinationSchema = z.object({
+  remoteIp: z.string().trim().min(1).max(80),
+  remotePort: z.number().int().min(1).max(65535),
+  protocol: z.enum(["TCP", "UDP"]),
+});
+
+export const addNetworkRuleSchema = z.object({
+  ruleType: z.enum(["allow", "block"]),
+  targetType: z.enum(["ip", "process", "port"]),
+  targetValue: z
+    .string()
+    .trim()
+    .min(1)
+    .max(160)
+    .refine((v) => !v.includes("\0"), "Invalid characters"),
+  reason: z.string().trim().max(200).optional(),
+});
+
+export const processFilterSchema = z
+  .object({
+    search: z.string().trim().max(200).optional(),
+    filterMode: z.enum(["all", "networked", "unsigned", "signed"]).optional(),
+    limit: z.number().int().min(1).max(500).optional(),
+  })
+  .optional();
 
 export const phaseModuleSchema = z.enum(["network", "scanner", "protection"]);

@@ -102,6 +102,132 @@ export interface ApplicationSettings {
   watchedExtensions: string[];
   retentionDays: number;
   localOnlyMode: boolean;
+  networkMonitorEnabled: boolean;
+  networkPollMs: number;
+  processMonitorEnabled: boolean;
+  processPollMs: number;
+  alertOnNewAppConnection: boolean;
+  repeatedConnThreshold: number;
+}
+
+export type IpScope = "loopback" | "private_lan" | "link_local" | "multicast" | "public" | "unknown";
+export type NetworkRuleType = "allow" | "block";
+export type NetworkRuleTargetType = "ip" | "process" | "port";
+export type TrustAssessment =
+  | "signed_verified"
+  | "system_core"
+  | "unsigned_observed"
+  | "unverified"
+  | "unknown";
+
+export interface NetworkRule {
+  id: number;
+  ruleType: NetworkRuleType;
+  targetType: NetworkRuleTargetType;
+  targetValue: string;
+  reason: string | null;
+  createdAt: string;
+}
+
+export interface NetworkEventRecord {
+  id: number;
+  processName: string | null;
+  pid: number | null;
+  executablePath: string | null;
+  remoteIp: string;
+  remotePort: number;
+  protocol: "TCP" | "UDP";
+  connectionState: string | null;
+  firstSeen: string;
+  lastSeen: string;
+  durationMs: number;
+  ipScope: IpScope;
+  serviceLabel: string | null;
+  ruleStatus: "allow" | "block" | "none";
+  severity: Severity;
+  evidenceLabel: EvidenceLabel;
+  evidenceSource: string;
+  isLive: boolean;
+}
+
+export interface DestinationIntelRecord {
+  id: number;
+  remoteIp: string;
+  remotePort: number;
+  protocol: "TCP" | "UDP";
+  ipScope: IpScope;
+  serviceLabel: string | null;
+  firstSeen: string;
+  lastSeen: string;
+  hitCount: number;
+  distinctProcesses: number;
+  flagged: boolean;
+  flagReason: string | null;
+  ruleStatus: "allow" | "block" | "none";
+}
+
+export interface DestinationInvestigation {
+  destination: DestinationIntelRecord;
+  associatedEvents: NetworkEventRecord[];
+  associatedProcesses: Array<{
+    processName: string;
+    pid: number | null;
+    executablePath: string | null;
+    lastSeen: string;
+  }>;
+  factsObserved: string[];
+  limitations: string[];
+}
+
+export interface NetworkMonitorState {
+  status: MonitorStatus;
+  activeConnections: number;
+  trackedDestinations: number;
+  knownAppsCount: number;
+  alertsGenerated: number;
+  lastPollAt: string | null;
+  lastError: string | null;
+  collectorSource: string;
+}
+
+export interface NetworkEventsFilter {
+  search?: string;
+  protocol?: "all" | "TCP" | "UDP";
+  ipScope?: "all" | IpScope;
+  severity?: "all" | Severity;
+  liveOnly?: boolean;
+  limit?: number;
+}
+
+export interface ProcessRecord {
+  pid: number;
+  processName: string;
+  executablePath: string | null;
+  publisher: string | null;
+  isSigned: boolean | null;
+  cpuPercent: number | null;
+  memoryBytes: number | null;
+  connectionCount: number;
+  firstSeen: string;
+  lastSeen: string;
+  trustAssessment: TrustAssessment;
+}
+
+export interface ProcessMonitorState {
+  status: MonitorStatus;
+  runningCount: number;
+  withConnectionsCount: number;
+  unsignedCount: number;
+  signedCount: number;
+  lastPollAt: string | null;
+  lastError: string | null;
+  collectorSource: string;
+}
+
+export interface ProcessFilter {
+  search?: string;
+  filterMode?: "all" | "networked" | "unsigned" | "signed";
+  limit?: number;
 }
 
 export interface ModuleHealth {
@@ -129,11 +255,15 @@ export interface DashboardSummary {
   statusHeadline: string;
   statusDetail: string;
   fileGuard: FileGuardState;
-  networkMonitorStatus: "pending";
+  networkMonitorStatus: MonitorStatus;
+  networkMonitor: NetworkMonitorState;
+  processMonitor: ProcessMonitorState;
   totals: {
     protectedFolders: number;
     fileEvents: number;
     networkEvents: number;
+    activeConnections: number;
+    runningProcesses: number;
     suspiciousEvents: number;
     pendingApprovals: number;
     secretFindings: number;
@@ -142,6 +272,7 @@ export interface DashboardSummary {
   monitoringSeconds: number;
   recentEvents: SecurityEventRecord[];
   fileActivitySeries: TimeBucketPoint[];
+  networkActivitySeries: TimeBucketPoint[];
   severitySeries: SeverityCountPoint[];
   modules: ModuleHealth[];
   evidenceBreakdown: Record<EvidenceLabel, number>;
@@ -223,6 +354,22 @@ export interface DataShieldApi {
   pauseFileGuard: () => Promise<FileGuardState>;
   stopFileGuard: () => Promise<FileGuardState>;
   listFileEvents: (filter?: FileEventsFilter) => Promise<{ rows: FileEventRecord[]; total: number }>;
+  // Phase 4: Network Guard & Application Monitor
+  getNetworkMonitorState: () => Promise<NetworkMonitorState>;
+  startNetworkMonitor: () => Promise<NetworkMonitorState>;
+  pauseNetworkMonitor: () => Promise<NetworkMonitorState>;
+  stopNetworkMonitor: () => Promise<NetworkMonitorState>;
+  refreshNetworkNow: () => Promise<NetworkMonitorState>;
+  listNetworkEvents: (filter?: NetworkEventsFilter) => Promise<{ rows: NetworkEventRecord[]; total: number }>;
+  listDestinations: (limit?: number) => Promise<DestinationIntelRecord[]>;
+  investigateDestination: (input: { remoteIp: string; remotePort: number; protocol: "TCP" | "UDP" }) => Promise<DestinationInvestigation | null>;
+  listNetworkRules: () => Promise<NetworkRule[]>;
+  addNetworkRule: (input: { ruleType: NetworkRuleType; targetType: NetworkRuleTargetType; targetValue: string; reason?: string }) => Promise<{ ok: boolean; rule?: NetworkRule; error?: string }>;
+  removeNetworkRule: (id: number) => Promise<{ ok: boolean }>;
+  getProcessMonitorState: () => Promise<ProcessMonitorState>;
+  listProcesses: (filter?: ProcessFilter) => Promise<{ rows: ProcessRecord[]; total: number }>;
+  refreshProcessesNow: () => Promise<ProcessMonitorState>;
+  revealExecutableInFolder: (filePath: string) => Promise<{ ok: boolean; error?: string }>;
   getSettings: () => Promise<ApplicationSettings>;
   updateSettings: (patch: Partial<ApplicationSettings>) => Promise<ApplicationSettings>;
   getDatabaseInfo: () => Promise<DatabaseInfo>;
@@ -238,5 +385,6 @@ export interface DataShieldApi {
   onFileEvent: (cb: (event: FileEventRecord) => void) => () => void;
   onStatusChanged: (cb: (state: FileGuardState) => void) => () => void;
   onUpdateStateChanged: (cb: (state: UpdateState) => void) => () => void;
-  getPhaseStatus: (module: "network" | "scanner" | "protection") => Promise<{ phase: number; status: "pending"; limitations: string[] }>;
+  onNetworkUpdated: (cb: (state: NetworkMonitorState) => void) => () => void;
+  getPhaseStatus: (module: "network" | "scanner" | "protection") => Promise<{ phase: number; status: "active" | "pending"; limitations: string[] }>;
 }

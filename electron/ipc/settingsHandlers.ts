@@ -8,6 +8,7 @@ import type { AuditService } from "../services/auditService";
 import type { DashboardSummary, ModuleHealth } from "../types/shared";
 import { phaseModuleSchema, updateSettingsSchema } from "./validators";
 import type { NetworkMonitor } from "../security/networkMonitor";
+import type { ProcessMonitor } from "../security/processMonitor";
 import type { SecretScanner } from "../security/secretScanner";
 import type { ProtectionService } from "../security/protectionService";
 
@@ -21,6 +22,7 @@ export interface SettingsHandlerDeps {
   fileMonitor: FileMonitor;
   auditService: AuditService;
   networkMonitor: NetworkMonitor;
+  processMonitor: ProcessMonitor;
   secretScanner: SecretScanner;
   protectionService: ProtectionService;
   onSettingsUpdated?: () => void;
@@ -36,38 +38,46 @@ export function registerSettingsHandlers(deps: SettingsHandlerDeps): void {
 
   ipcMain.handle("dashboard:getSummary", (): DashboardSummary => {
     const fileGuard = deps.fileMonitor.getState();
-    const totals = deps.dashboardRepo.getTotals();
+    const networkMonitor = deps.networkMonitor.getState();
+    const processMonitor = deps.processMonitor.getState();
+    const baseTotals = deps.dashboardRepo.getTotals();
+    const totals = {
+      ...baseTotals,
+      activeConnections: networkMonitor.activeConnections,
+      runningProcesses: processMonitor.runningCount,
+    };
     const fileActivitySeries = deps.dashboardRepo.getFileActivityLast24Hours();
+    const networkActivitySeries = deps.dashboardRepo.getNetworkActivityLast24Hours();
     const severitySeries = deps.dashboardRepo.getSeverityDistribution();
     const evidenceBreakdown = deps.dashboardRepo.getEvidenceBreakdown();
     const recentEvents = deps.securityEventsRepo.listRecent(15);
 
     let overallStatus: DashboardSummary["overallStatus"] = "unconfigured";
-    let statusHeadline = "Add a folder to start monitoring";
+    let statusHeadline = "Configure File Guard or review Network Guard";
     let statusDetail =
-      "File Guard is ready locally. No protected folders are configured yet, so zero file events are being collected.";
+      "Phase 4 Network Guard & Application Monitor are active locally. Add protected folders in File Guard to monitor files too.";
 
-    if (fileGuard.status === "error" || fileGuard.lastError) {
+    if (fileGuard.status === "error" || fileGuard.lastError || networkMonitor.lastError) {
       overallStatus = "error";
-      statusHeadline = "Attention needed on File Guard";
-      statusDetail = fileGuard.lastError ?? "One or more protected folders reported a watcher error.";
-    } else if (fileGuard.status === "paused") {
-      overallStatus = "paused";
-      statusHeadline = "Monitoring paused by user";
-      statusDetail = "Resume File Guard to continue watching your protected folders locally.";
+      statusHeadline = "Attention needed on monitoring module";
+      statusDetail = fileGuard.lastError ?? networkMonitor.lastError ?? "A monitoring module reported an error.";
     } else if (totals.pendingApprovals > 0 || totals.suspiciousEvents > 0) {
       overallStatus = "attention";
       statusHeadline = `${totals.suspiciousEvents} flagged event${totals.suspiciousEvents === 1 ? "" : "s"} observed`;
       statusDetail =
-        "Review recent observations in File Guard. Flagged items are not confirmed data leaks without correlated evidence.";
-    } else if (fileGuard.status === "running" && fileGuard.activeWatchers > 0) {
+        "Review flagged items in File Guard or Network Guard. Observations are NOT confirmed data leaks without correlated evidence.";
+    } else if (fileGuard.status === "running" && fileGuard.activeWatchers > 0 && networkMonitor.status === "running") {
       overallStatus = "protected";
-      statusHeadline = "File Guard active (local-only)";
-      statusDetail = `Watching ${fileGuard.activeWatchers} protected folder${fileGuard.activeWatchers === 1 ? "" : "s"} with basic filesystem monitoring. Phases 2–7 modules are pending.`;
-    } else if (totals.protectedFolders > 0 && fileGuard.status === "stopped") {
+      statusHeadline = "File Guard & Network Guard active (local-only)";
+      statusDetail = `Watching ${fileGuard.activeWatchers} folder${fileGuard.activeWatchers === 1 ? "" : "s"}, ${networkMonitor.activeConnections} active socket${networkMonitor.activeConnections === 1 ? "" : "s"}, and ${processMonitor.runningCount} processes.`;
+    } else if (networkMonitor.status === "running") {
+      overallStatus = "protected";
+      statusHeadline = "Network Guard active (local-only)";
+      statusDetail = `Tracking ${networkMonitor.activeConnections} active socket${networkMonitor.activeConnections === 1 ? "" : "s"} across ${processMonitor.runningCount} running processes. Add folders in File Guard for file monitoring.`;
+    } else if (fileGuard.status === "paused" && networkMonitor.status === "paused") {
       overallStatus = "paused";
-      statusHeadline = "File Guard stopped";
-      statusDetail = "Start File Guard to begin observing changes in your configured folders.";
+      statusHeadline = "Monitoring paused by user";
+      statusDetail = "Resume File Guard or Network Guard to continue observing local activity.";
     }
 
     const modules: ModuleHealth[] = [
@@ -108,15 +118,35 @@ export function registerSettingsHandlers(deps: SettingsHandlerDeps): void {
         id: "network-guard",
         name: "Network Guard",
         phase: 4,
-        status: "pending",
-        detail: "Phase 4 — Windows IP Helper outbound tracking",
+        status:
+          networkMonitor.status === "running"
+            ? "active"
+            : networkMonitor.status === "paused"
+              ? "paused"
+              : networkMonitor.status === "error"
+                ? "error"
+                : "stopped",
+        detail:
+          networkMonitor.status === "running"
+            ? `${networkMonitor.activeConnections} live socket(s) · ${networkMonitor.trackedDestinations} destinations`
+            : "Outbound connection tracking ready",
       },
       {
         id: "app-monitor",
         name: "Application Monitor",
         phase: 4,
-        status: "pending",
-        detail: "Phase 4 — Process & signature inspection",
+        status:
+          processMonitor.status === "running"
+            ? "active"
+            : processMonitor.status === "paused"
+              ? "paused"
+              : processMonitor.status === "error"
+                ? "error"
+                : "stopped",
+        detail:
+          processMonitor.status === "running"
+            ? `${processMonitor.runningCount} running · ${processMonitor.withConnectionsCount} networked`
+            : "Process & signature inspection ready",
       },
       {
         id: "investigations",
@@ -146,11 +176,14 @@ export function registerSettingsHandlers(deps: SettingsHandlerDeps): void {
       statusHeadline,
       statusDetail,
       fileGuard,
-      networkMonitorStatus: "pending",
+      networkMonitorStatus: networkMonitor.status,
+      networkMonitor,
+      processMonitor,
       totals,
       monitoringSeconds: deps.fileMonitor.getMonitoringSeconds(),
       recentEvents,
       fileActivitySeries,
+      networkActivitySeries,
       severitySeries,
       modules,
       evidenceBreakdown,
@@ -166,6 +199,8 @@ export function registerSettingsHandlers(deps: SettingsHandlerDeps): void {
     }
     const updated = deps.settingsRepo.update(parsed.data);
     deps.fileMonitor.reloadConfig();
+    deps.networkMonitor.reloadConfig();
+    deps.processMonitor.reloadConfig();
     deps.auditService.record({
       actor: "user",
       action: "settings_updated",
