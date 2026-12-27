@@ -1,4 +1,4 @@
-import { app, BrowserWindow, Menu, Notification, session, Tray, nativeImage } from "electron";
+import { app, BrowserWindow, Menu, Notification, safeStorage, session, Tray, nativeImage } from "electron";
 import path from "path";
 import { DataShieldDatabase } from "./database/database";
 import { DashboardRepository } from "./database/repositories/dashboardRepo";
@@ -14,6 +14,7 @@ import { ProtectionService } from "./security/protectionService";
 import { SecretScanner } from "./security/secretScanner";
 import { AuditService } from "./services/auditService";
 import { NotificationService } from "./services/notificationService";
+import { UpdateService } from "./services/updateService";
 import { DefenderService } from "./windows/defenderService";
 import { FirewallService } from "./windows/firewallService";
 import { WindowsNetworkService } from "./windows/networkService";
@@ -244,6 +245,24 @@ function bootstrap(): void {
   const processMonitor = new ProcessMonitor();
   const secretScanner = new SecretScanner();
   const protectionService = new ProtectionService();
+  const updateService = new UpdateService({
+    currentVersion: app.getVersion(),
+    dataDir,
+    secretStore: {
+      isAvailable: () => safeStorage.isEncryptionAvailable(),
+      encrypt: (plain) => safeStorage.encryptString(plain),
+      decrypt: (cipher) => safeStorage.decryptString(cipher),
+    },
+    onStateChanged: (state) => {
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send("update:state", state);
+      }
+    },
+    onBeforeInstallQuit: () => {
+      isQuitting = true;
+      app.quit();
+    },
+  });
   const firewallService = new FirewallService();
   const defenderService = new DefenderService();
   const windowsNetworkService = new WindowsNetworkService();
@@ -263,6 +282,7 @@ function bootstrap(): void {
     processMonitor,
     secretScanner,
     protectionService,
+    updateService,
     firewallService,
     defenderService,
     windowsNetworkService,

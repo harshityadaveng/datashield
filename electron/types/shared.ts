@@ -169,6 +169,39 @@ export interface FileEventsFilter {
   offset?: number;
 }
 
+export type UpdateStatus =
+  | "idle"
+  | "checking"
+  | "up_to_date"
+  | "available"
+  | "downloading"
+  | "verifying"
+  | "downloaded"
+  | "auth_required"
+  | "error";
+
+export interface UpdateState {
+  status: UpdateStatus;
+  currentVersion: string;
+  latestVersion: string | null;
+  releaseName: string | null;
+  releaseNotes: string | null;
+  publishedAt: string | null;
+  releaseUrl: string;
+  assetName: string | null;
+  assetSizeBytes: number | null;
+  expectedSha256: string | null;
+  verifiedSha256: string | null;
+  downloadedPath: string | null;
+  bytesDownloaded: number;
+  downloadPercent: number;
+  speedBytesPerSec: number;
+  hasSavedToken: boolean;
+  tokenEncryptionAvailable: boolean;
+  lastCheckedAt: string | null;
+  error: string | null;
+}
+
 export interface DataShieldApi {
   getAppInfo: () => Promise<{ version: string; platform: string; dataDir: string; localOnly: boolean }>;
   getDashboardSummary: () => Promise<DashboardSummary>;
@@ -194,7 +227,16 @@ export interface DataShieldApi {
   updateSettings: (patch: Partial<ApplicationSettings>) => Promise<ApplicationSettings>;
   getDatabaseInfo: () => Promise<DatabaseInfo>;
   clearEventHistory: () => Promise<{ ok: boolean; clearedCount: number }>;
+  getUpdateState: () => Promise<UpdateState>;
+  checkForUpdates: () => Promise<UpdateState>;
+  downloadUpdate: () => Promise<UpdateState>;
+  cancelUpdateDownload: () => Promise<UpdateState>;
+  installUpdate: () => Promise<{ ok: boolean; error?: string }>;
+  openReleasesPage: () => Promise<{ ok: boolean }>;
+  setUpdateToken: (token: string) => Promise<{ ok: boolean; hasSavedToken: boolean; error?: string }>;
+  clearUpdateToken: () => Promise<{ ok: boolean; hasSavedToken: boolean }>;
   onFileEvent: (cb: (event: FileEventRecord) => void) => () => void;
   onStatusChanged: (cb: (state: FileGuardState) => void) => () => void;
+  onUpdateStateChanged: (cb: (state: UpdateState) => void) => () => void;
   getPhaseStatus: (module: "network" | "scanner" | "protection") => Promise<{ phase: number; status: "pending"; limitations: string[] }>;
 }

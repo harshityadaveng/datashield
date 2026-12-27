@@ -87,7 +87,7 @@ export function App() {
               folders={ds.folders}
               exclusions={ds.exclusions}
               state={ds.summary.fileGuard}
-              liveEvents={ds.liveEvents}
+              eventSeq={ds.eventSeq}
               globalSearch={searchQuery}
               onRefresh={() => void ds.refresh()}
             />

@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from "electron";
-import type { DataShieldApi, FileEventRecord, FileGuardState } from "./types/shared";
+import type { DataShieldApi, FileEventRecord, FileGuardState, UpdateState } from "./types/shared";
 
 /**
  * Explicit, least-privilege contextBridge API.
@@ -26,6 +26,14 @@ const api: DataShieldApi = {
   updateSettings: (patch) => ipcRenderer.invoke("settings:update", patch),
   getDatabaseInfo: () => ipcRenderer.invoke("db:getInfo"),
   clearEventHistory: () => ipcRenderer.invoke("db:clearEventHistory"),
+  getUpdateState: () => ipcRenderer.invoke("update:getState"),
+  checkForUpdates: () => ipcRenderer.invoke("update:check"),
+  downloadUpdate: () => ipcRenderer.invoke("update:download"),
+  cancelUpdateDownload: () => ipcRenderer.invoke("update:cancel"),
+  installUpdate: () => ipcRenderer.invoke("update:install"),
+  openReleasesPage: () => ipcRenderer.invoke("update:openReleases"),
+  setUpdateToken: (token) => ipcRenderer.invoke("update:setToken", token),
+  clearUpdateToken: () => ipcRenderer.invoke("update:clearToken"),
   onFileEvent: (cb) => {
     const listener = (_event: Electron.IpcRendererEvent, payload: FileEventRecord) => {
       cb(payload);
@@ -39,6 +47,13 @@ const api: DataShieldApi = {
     };
     ipcRenderer.on("file:status", listener);
     return () => ipcRenderer.removeListener("file:status", listener);
+  },
+  onUpdateStateChanged: (cb) => {
+    const listener = (_event: Electron.IpcRendererEvent, payload: UpdateState) => {
+      cb(payload);
+    };
+    ipcRenderer.on("update:state", listener);
+    return () => ipcRenderer.removeListener("update:state", listener);
   },
   getPhaseStatus: (module) => {
     if (module === "network") return ipcRenderer.invoke("network:getPhaseStatus");

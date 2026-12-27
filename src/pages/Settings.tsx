@@ -4,6 +4,7 @@ import type { ApplicationSettings, DatabaseInfo } from "../../electron/types/sha
 import { getBridge } from "../services/ipcClient";
 import { formatBytes } from "../utils/format";
 import { Badge } from "../components/common/Badge";
+import { SoftwareUpdateCard } from "../components/settings/SoftwareUpdateCard";
 
 interface SettingsProps {
   settings: ApplicationSettings;
@@ -65,6 +66,8 @@ export const Settings: React.FC<SettingsProps> = ({
 
   return (
     <div className="space-y-5">
+      <SoftwareUpdateCard appVersion={appVersion} />
+
       <form onSubmit={handleSave} className="grid gap-5 xl:grid-cols-2">
         {/* General & Monitoring */}
         <div className="ds-card space-y-4 p-5">

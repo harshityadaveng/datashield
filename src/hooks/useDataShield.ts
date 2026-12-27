@@ -24,6 +24,7 @@ export function useDataShield() {
   const [settings, setSettings] = useState<ApplicationSettings | null>(null);
   const [dbInfo, setDbInfo] = useState<DatabaseInfo | null>(null);
   const [liveEvents, setLiveEvents] = useState<FileEventRecord[]>([]);
+  const [eventSeq, setEventSeq] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(available);
 
@@ -63,6 +64,7 @@ export function useDataShield() {
 
     const unsubEvent = bridge.onFileEvent((event) => {
       setLiveEvents((prev) => [event, ...prev].slice(0, 150));
+      setEventSeq((n) => n + 1);
     });
 
     const unsubStatus = bridge.onStatusChanged((state: FileGuardState) => {
@@ -94,6 +96,7 @@ export function useDataShield() {
     settings,
     dbInfo,
     liveEvents,
+    eventSeq,
     refresh,
   };
 }

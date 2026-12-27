@@ -26,7 +26,7 @@ interface FileGuardProps {
   folders: ProtectedFolder[];
   exclusions: ExcludedFolder[];
   state: FileGuardState;
-  liveEvents: FileEventRecord[];
+  eventSeq: number;
   globalSearch: string;
   onRefresh: () => void;
 }
@@ -35,7 +35,7 @@ export const FileGuard: React.FC<FileGuardProps> = ({
   folders,
   exclusions,
   state,
-  liveEvents,
+  eventSeq,
   globalSearch,
   onRefresh,
 }) => {
@@ -73,7 +73,7 @@ export const FileGuard: React.FC<FileGuardProps> = ({
 
   useEffect(() => {
     void loadEvents();
-  }, [loadEvents, liveEvents.length]);
+  }, [loadEvents, eventSeq]);
 
   const handlePickFolder = async () => {
     const picked = await getBridge().pickFolder();

@@ -527,8 +527,10 @@ export class FileMonitor {
           const pending = this.pendingRenames.get(fullPath);
           if (!pending) return;
           this.pendingRenames.delete(fullPath);
-          if (this.fileMetaCache.has(fullPath)) {
-            this.fileMetaCache.delete(fullPath);
+          const wasCached = this.fileMetaCache.delete(fullPath);
+          // Always emit deleted for a missing file inside a watched folder, even if it was
+          // outside the shallow startup metadata cache (>2000 files or >4 subfolders deep).
+          if (this.matchesExtensionFilter(fullPath) && !this.isExcluded(fullPath)) {
             this.emitFileEvent(
               entry,
               fullPath,
@@ -537,7 +539,9 @@ export class FileMonitor {
               null,
               null,
               null,
-              "File removed or moved outside watched folder"
+              wasCached
+                ? "File removed or moved outside watched folder"
+                : "File removed or moved outside watched folder (not pre-cached at startup)"
             );
           }
         }, Math.max(250, this.settings.debounceMs + 200));

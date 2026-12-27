@@ -187,6 +187,57 @@ async function run() {
   // Integrity check after operations
   assert.equal(dsDb.checkIntegrity(), "ok");
 
+  console.log("4. Testing uncached deep-folder delete & UpdateService security checks...");
+  const deepDir = path.join(watchedDir, "d1", "d2", "d3", "d4", "d5", "d6");
+  fs.mkdirSync(deepDir, { recursive: true });
+  const deepFile = path.join(deepDir, "deep-secret.txt");
+  fs.writeFileSync(deepFile, "deep file beyond depth 4 cache");
+  assert.equal(foldersRepo.setProtectedEnabled(added.id, true), true);
+  monitor.start();
+  await wait(250);
+  fs.unlinkSync(deepFile);
+  await wait(650);
+  monitor.flushNow();
+  const deepDeleted = fileEventsRepo
+    .list({ limit: 100 })
+    .rows.find((e) => e.fileName === "deep-secret.txt" && e.eventType === "deleted");
+  assert.ok(deepDeleted, "Deleting a file deeper than startup cache depth must still emit deleted");
+  monitor.stop();
+
+  const {
+    UpdateService,
+    compareSemver,
+    normalizeSha256Digest,
+  } = require("../dist-electron/electron/services/updateService.js");
+  assert.ok(compareSemver("0.1.1", "0.1.0") > 0);
+  assert.ok(compareSemver("v1.0.0", "0.9.9") > 0);
+  assert.equal(compareSemver("v0.1.1", "0.1.1"), 0);
+  assert.equal(
+    normalizeSha256Digest("sha256:AABBCCDDEEFF00112233445566778899AABBCCDDEEFF00112233445566778899"),
+    "aabbccddeeff00112233445566778899aabbccddeeff00112233445566778899"
+  );
+  assert.equal(normalizeSha256Digest("not-a-sha"), null);
+
+  const noEncUpdater = new UpdateService({
+    currentVersion: "0.1.1",
+    dataDir: path.join(tempRoot, "upd-noenc"),
+    secretStore: { isAvailable: () => false, encrypt: (s) => Buffer.from(s), decrypt: (b) => b.toString() },
+  });
+  assert.equal(noEncUpdater.setToken("github_pat_1234567890").ok, false, "Must refuse plaintext token storage");
+
+  const encUpdater = new UpdateService({
+    currentVersion: "0.1.1",
+    dataDir: path.join(tempRoot, "upd-enc"),
+    secretStore: {
+      isAvailable: () => true,
+      encrypt: (s) => Buffer.from(s, "utf8").reverse(),
+      decrypt: (b) => Buffer.from(b).reverse().toString("utf8"),
+    },
+  });
+  assert.equal(encUpdater.setToken("github_pat_1234567890").ok, true);
+  assert.equal(encUpdater.hasSavedToken(), true);
+  assert.equal(encUpdater.clearToken().hasSavedToken, false);
+
   dsDb.close();
   fs.rmSync(tempRoot, { recursive: true, force: true });
   console.log("PHASE1_TESTS_PASSED");
