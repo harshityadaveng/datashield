@@ -38,6 +38,9 @@ function resolveDataDir(): string {
 }
 
 function getIconPath(): string {
+  if (app.isPackaged) {
+    return path.join(process.resourcesPath, "icons", "datashield.ico");
+  }
   return path.join(__dirname, "..", "..", "resources", "icons", "datashield.ico");
 }
 
@@ -186,7 +189,7 @@ function applySecurityPolicies(): void {
 
 function bootstrap(): void {
   app.setName(APP_NAME);
-  app.setAppUserModelId("com.datashield.desktop");
+  app.setAppUserModelId("com.datashield.personal");
 
   applySecurityPolicies();
 

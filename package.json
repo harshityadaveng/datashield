@@ -3,6 +3,7 @@
   "productName": "DataShield",
   "version": "0.1.0",
   "description": "Local-first personal cybersecurity and data leak detection system for Windows.",
+  "author": "DataShield",
   "main": "dist-electron/electron/main.js",
   "private": true,
   "scripts": {
