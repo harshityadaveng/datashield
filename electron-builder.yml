@@ -1,0 +1,36 @@
+appId: com.datashield.personal
+productName: DataShield
+copyright: Copyright © 2026 DataShield
+directories:
+  output: release
+  buildResources: resources
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - package.json
+  - "!node_modules/**/*.map"
+  - "!node_modules/**/*.ts"
+asar: true
+asarUnpack:
+  - node_modules/better-sqlite3/**/*
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+    - target: portable
+      arch:
+        - x64
+  icon: resources/icons/datashield.ico
+  artifactName: DataShield-${version}-${arch}.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: DataShield
+  deleteAppDataOnUninstall: false
+  artifactName: DataShield Setup.exe
+portable:
+  artifactName: DataShield-Portable.exe
